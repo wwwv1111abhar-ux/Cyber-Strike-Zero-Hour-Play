@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#07111d"><meta name="description" content="Cyber Strike: Zero Hour — browser practice edition."><title>Cyber Strike: Zero Hour</title>
+<style>
+:root{color-scheme:dark}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b12;color:#e8f4ff;font-family:system-ui,sans-serif;touch-action:none}body{overscroll-behavior:none}#compat{position:fixed;z-index:30;inset:0;display:grid;place-items:center;padding:24px;background:#07111d;color:#e8f4ff;text-align:center;font-size:16px;line-height:1.55}#compat[hidden]{display:none}.mobile-controls{position:fixed;inset:0;z-index:20;display:none;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none}.mobile-controls.visible{display:block}.look-surface{position:absolute;inset:0;pointer-events:auto;touch-action:none}.move-pad{position:absolute;left:22px;bottom:22px;width:132px;height:132px;border:2px solid #7fd8ff88;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none}.stick-knob{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:#79d9ff99;border:1px solid #d6f5ff;box-shadow:0 0 18px #42c8ff55}.action-set{position:absolute;right:16px;bottom:16px;display:grid;grid-template-columns:repeat(3,62px);gap:8px;pointer-events:auto}.action-set button{height:56px;border:1px solid #6bd8ff99;border-radius:14px;background:#0b2238dd;color:#e9f8ff;font-weight:800;font-size:11px;letter-spacing:.04em;touch-action:none}.action-set button.primary{background:#a33b2bdd;border-color:#ff9b72}.action-set button:active{background:#17618b}.rotate{display:none;position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:8px 12px;border-radius:10px;background:#07111ddd;border:1px solid #70cfff;color:white;font-size:12px;pointer-events:none;white-space:nowrap}@media(orientation:portrait){.rotate{display:block}.move-pad,.action-set{opacity:.55}}
+</style>
+<script>
+const url=new URL(location.href);if(!url.searchParams.has('practice')){url.searchParams.set('practice','1');history.replaceState(null,'',url.pathname+url.search+url.hash)}
+const touchMode=('ontouchstart' in window)||navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
+window.__CYBER_STRIKE_TOUCH__=touchMode;
+</script></head><body>
+<div id="compat" hidden><div><h2>WebGPU is not available</h2><p>Cyber Strike uses WebGPU for 3D rendering. Open this page in an up-to-date Chrome or Edge browser on a device with WebGPU enabled. If your browser supports WebGPU and this message remains, the device GPU or browser settings may be blocking it.</p></div></div>
+<div id="touch-controls" class="mobile-controls" aria-label="Touch controls"><div class="look-surface" id="look-surface"></div><div class="rotate">Rotate your phone to landscape</div><div class="move-pad" id="move-pad" aria-label="Move"><div class="stick-knob" id="stick-knob"></div></div><div class="action-set">
+<button data-action="crouch">CROUCH</button><button data-action="sprint">RUN</button><button data-action="jump">JUMP</button>
+<button data-action="weapon-0">1 / RIFLE</button><button data-action="ads">AIM</button><button data-action="fire" class="primary">FIRE</button>
+<button data-action="reload">RELOAD</button><button data-action="weapon-1">2 / SMG</button><button data-action="weapon-2">3 / SHOT</button>
+</div></div>
+<script>
+(()=>{
+ const root=document.getElementById('touch-controls'),look=document.getElementById('look-surface'),pad=document.getElementById('move-pad'),knob=document.getElementById('stick-knob'),compat=document.getElementById('compat');
+ if(!navigator.gpu) compat.hidden=false;
+ if(!touchMode)return;
+ let menuOpen=true,moveId=null,lookId=null,cx=0,cy=0,lastX=0,lastY=0,mx=0,my=0,fire=false,ads=false,jump=false,crouch=false,sprint=false,reload=false,lookX=0,lookY=0;
+ function send(extra={}){window.dispatchEvent(new CustomEvent('cyberstrike:touch',{detail:{moveX:mx,moveY:my,lookX,lookY,fire,ads,jump,crouch,sprint,reload,...extra}}));lookX=lookY=0}
+ window.addEventListener('cyberstrike:menu',e=>{menuOpen=!!e.detail?.open;root.classList.toggle('visible',!menuOpen);});
+ pad.addEventListener('pointerdown',e=>{e.preventDefault();moveId=e.pointerId;pad.setPointerCapture(moveId);const r=pad.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;move(e);});
+ function move(e){const dx=e.clientX-cx,dy=e.clientY-cy,r=48,l=Math.hypot(dx,dy),s=l>r?r/l:1;mx=dx*s/r;my=-dy*s/r;knob.style.transform=`translate(${dx*s}px,${dy*s}px)`;send();}
+ pad.addEventListener('pointermove',e=>{if(e.pointerId===moveId){e.preventDefault();move(e)}});
+ function stopMove(e){if(e.pointerId!==moveId)return;moveId=null;mx=my=0;knob.style.transform='';send()}
+ pad.addEventListener('pointerup',stopMove);pad.addEventListener('pointercancel',stopMove);
+ look.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;e.preventDefault();lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;look.setPointerCapture(lookId)});
+ look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;e.preventDefault();lookX+=(e.clientX-lastX)*.006;lookY+=(e.clientY-lastY)*.006;lastX=e.clientX;lastY=e.clientY;send()});
+ function stopLook(e){if(e.pointerId!==lookId)return;lookId=null;send()}
+ look.addEventListener('pointerup',stopLook);look.addEventListener('pointercancel',stopLook);
+ for(const b of root.querySelectorAll('button[data-action]')){
+  const a=b.dataset.action;
+  const set=(v)=>{if(a==='fire')fire=v;else if(a==='ads')ads=v;else if(a==='jump')jump=v;else if(a==='crouch')crouch=v;else if(a==='sprint')sprint=v;else if(a==='reload')reload=v;send(a.startsWith('weapon-')&&v?{select:Number(a.slice(7))}:{});};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);set(true)});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>{if(a.startsWith('weapon-'))send({});else set(false)});
+ }
+})();
+</script><script type="module" src="game.js"></script>
+</body></html>
